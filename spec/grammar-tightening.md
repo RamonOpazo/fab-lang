@@ -10,7 +10,7 @@ A refinement of `spec.md` toward a tighter grammar: fewer sorts, sigils that eac
 - subjects came before descriptors, with a distribution rule of their own;
 - every diagram defined was drawn, so a definition could not be reused without being drawn.
 
-This document holds **what is settled**, and lists at the end what is still open. `spec.md` stays the truth until a part of this one is folded into it, with its decision note. The programs in this syntax, and the prelude, are `examples/.r4-*.fab`; they supersede the `.r2-*.fab` programs and the `.r3-prelude.fab` draft. All are dotfiles, so `make examples` skips them.
+This document holds **what is settled**, and lists at the end what is still open. `spec.md` stays the truth until a part of this one is folded into it, with its decision note. The programs in this syntax, and the prelude, are in `examples/update/`; they replace the `.r2`, `.r3` and `.r4` drafts. `make examples` reads only `examples/*.fab`, so it skips them until the code speaks this syntax, when they become the examples.
 
 **The principle: a bare word belongs to where it stands, and whatever reaches into a graph from outside carries a sigil.** In a graph, a bare word is an edge or a node; after a key, a value; in a type's braces, a value or a key. A description reaches the graph through `.x`, `&m` and `@X`, never bare. So values need no brackets, and the parser decides every reading from the position and the mark beside it.
 

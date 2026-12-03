@@ -1,4 +1,4 @@
-// .r4-prelude.fab: the prelude, in the tightened syntax
+// update/prelude.fab: the prelude, in the tightened syntax
 // (spec/grammar-tightening.md). A draft: nothing reads it yet.
 //
 // ── Why a prelude ─────────────────────────────────────────────────────
