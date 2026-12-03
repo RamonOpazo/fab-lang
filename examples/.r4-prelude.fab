@@ -1,0 +1,457 @@
+// .r4-prelude.fab: the prelude, in the tightened syntax
+// (spec/grammar-tightening.md). A draft: nothing reads it yet.
+//
+// ── Why a prelude ─────────────────────────────────────────────────────
+//
+// A fAB program declares a graph. Everything said about that graph beyond
+// its shape (how it looks, where it goes, what holds in it) is said through
+// keys, and every key has a type. The language itself knows only the
+// primitives below; the vocabulary of styles, places, proofs and kinds is
+// written here, in ordinary fAB, so there is one schema and it can be read.
+// The prelude has no powers a program lacks: a program may use everything
+// it defines, and a tinkerer may change it.
+//
+// ── When it is read, and how it applies ───────────────────────────────
+//
+// It is read before every program, with the same analyser, so its names
+// exist before any of the program's. Defining one of them again is
+// "defined twice": nothing adds to a type once it is defined. Its
+// diagnostics are never reported against a program.
+//
+// What it defines reaches a program in two ways. Its types and named values
+// are there to use: a program writes dark or mono as it writes its own.
+// Its descriptions apply by themselves. Nothing here is drawn: a graph is
+// drawn where a program describes a zone, @X :> { … }, one drawing for each
+// :>, and every drawing starts from the descriptions written here, &zone :>
+// for all and a case for those of its kind:
+//
+//   computed < &zone :> < the kind's case < the tables composed < @X :>
+//
+// ── What it holds ─────────────────────────────────────────────────────
+//
+//   1. Motifs           the sets of elements keys are written about
+//   2. Enumerations     the values of each symbol type: shapes, lines, ends
+//   3. Unions, tuples   types built from others: captions, arrows, flows
+//   4. Named values     colours, arrows and flows with a name
+//   5–7. Record types   the keys of each layer: Style, Place, Proof
+//   8. Layers           the keys a description holds at its top
+//   9. Tables           base, which binds every key, and the tables
+//                       extending it: dark, print, compact
+//   10. Defaults        what every drawn zone is given
+//   11. Cases           what each kind adds: its facts, admitted in its
+//                       proofs, and its look
+//
+// Sections 1 to 8 declare: they say what may be written, and name a few
+// values. Sections 9 to 11 define: they say what is written already, before
+// the program.
+//
+// ── Values and types ──────────────────────────────────────────────────
+//
+// A value is written bare. The place says what a bare word is: in a graph,
+// an edge (kebab) or a node (Pascal); after a key, a value; in a type's
+// braces, a value or a key. Whatever reaches into a graph from outside
+// carries a sigil: .x an element of the owner, &x a motif, @X from the root.
+//
+// A type is a set of values. A few are primitive:
+//
+//   Motif        a set of a graph's elements, found by fab-core (Motifs, below)
+//   Text         "Hello, world!"
+//   Math         $f(x) = 1 + \alpha$
+//   Color        #ff0000
+//   Number       1  0.5
+//   Count        1  1?  1+  0+: a number quantified, exactly, at most, at least
+//   Symbol       ink  solid: a name, either a value of the type that
+//                enumerates it, or the name of a value defined with :=
+//   Train        a/b/c: values joined by /, a tuple or a list by its type
+//   Table        { … }: keys and their values, a record type's value
+//   Proposition  an equation (a == b, a ~= b), or a fact its kind admits;
+//                an axiom/ block of several is one conjunction
+//
+// Nil is nothing written: an empty place in a train (/solid/r-arrow has no
+// tail), or a slot that admits nothing left out (fill: &zone, no fill).
+// Text, math and colours delimit themselves and are never in a train: a key
+// wanting a colour and a line takes two slots (Color Line). ! on a value is
+// its twin (4!, hook!); it never negates.
+//
+// Every other type is defined once, and each definition makes a new type,
+// never an alias:
+//
+//   T :: { a, b }        an enumeration of values; read against a slot, two
+//                        types may share a name (diamond, a shape and an end)
+//   T :: A | B           a union: an A or a B
+//   T :: A/B             a tuple: an A, then a B, in one train
+//   T :: { key: … }      a record type: the keys a table of it may hold
+//
+// Inside a definition or a key's slot, types combine further. The postfixes
+// count as a regular expression does:
+//
+//   A?                   zero or one: A, or nothing
+//   A*                   zero or more A, written as a train: 1/2/3
+//   A+                   one or more A, as a train
+//   A!                   A and its twins: 30!, hook!
+//   (A, B)               an A and a B together, taken as one
+//   (A+)                 one or more A together, written as a group
+//   (A | B)              grouped, as anywhere
+//
+// A key is declared in a record type with its subject's motif first, then
+// its value slots: label*: (&node | &edge) Caption?. With a motif only, it is
+// a flag, true where written; with no motif, it belongs to its owner
+// (axiom*: Proposition). The key counts its entries with the same postfixes,
+// per zone holding its subject: with *, any number; with +, at least one;
+// with ?, at most one; without one, exactly one, so it is required. A key a
+// default supplies is optional in a description: its ? counts what one
+// description writes, and the cascade keeps the last. A group written
+// against a slot of one motif describes each member; against a product
+// slot, it is the one whole.
+
+// ── 1. Motifs ─────────────────────────────────────────────────────────
+
+// A motif is a set of a graph's elements, the subject a key is written
+// about. The built-in motifs are found by fab-core from the graph alone, in
+// three groups; each has a generic name, so a kind's keys say what they need
+// by the graph's shape, never by the kind's own words:
+//
+//   By sort       &node    a node
+//                 &zone    a node with an inside
+//                 &edge    an edge
+//                 &cell    a cell, an edge between edges
+//
+//   By shape      &stub    an edge with an end on *: a table's column, a
+//                          history's first commit, a flow's start or stop
+//                 &loop    an edge whose two ends are one node: [f]
+//                 &bond    an undirected edge: f/
+//
+//   By marker     &plain, &choice, &parallel   a node by its marker: none, ?, !
+//   or position   &start, &end                 a node edges only leave, or only reach
+//                 &hole                        an element that failed
+//                 &canonical                   an unnamed node, named by its end
+//
+// A node is in &node and in its kind; an edge in &edge and in each shape it
+// has. Other motifs are unions of these, defined here or in a program.
+
+&element :: &node | &zone | &edge | &cell
+
+// ── 2. Enumerations ───────────────────────────────────────────────────
+
+Side :: {
+    on, outer, inner
+}
+Shape :: {
+    box, round, circle, annulus, ellipse, stadium,
+    diamond, hexagon, parallelogram, cylinder, document,
+    bar, point, terminal, bullseye
+}
+Line :: {
+    solid, dashed, dotted, double, triple, wavy
+}
+Face :: {
+    regular, italic, bold, bold-italic
+}
+Pen :: {
+    thin, medium, thick
+}
+Span :: {
+    start, center, end
+}
+As :: {
+    flat, cluster, node, table
+}
+Cross :: {
+    gap, plain
+}
+Class :: {
+    flow, state-machine, category, schema, git, sequence
+}
+
+// Arrow ends, by name: r- points toward the head, l- toward the tail; crow's
+// feet face outward at either end. Hooks and harpoons curl to one side, so
+// they have twins: ! puts them on the inner side.
+Head :: {
+    r-arrow, l-arrow, r-double, l-double, r-triangle, l-triangle,
+    tee, ring, dot, cross, diamond, coal,
+    one, zero-or-one, one-or-many, zero-or-many
+}
+Hook    :: { hook, harpoon }
+Compass :: { north, east, south, west }
+All     :: { all }
+
+// ── 3. Unions and tuples ──────────────────────────────────────────────
+
+// An empty place in an arrow is nothing there: /solid/r-arrow has no tail.
+Caption :: Text | Math
+Tip     :: Head | Hook!
+Arrow   :: Tip?/Line!?/Tip?
+Flow    :: Number! | Number!/Number!? | Compass! | Compass!/Compass!
+
+// ── 4. Named values ───────────────────────────────────────────────────
+
+black  := #1f2328
+white  := #ffffff
+gray   := #6e7781
+red    := #cf222e
+orange := #bc4c00
+yellow := #bf8700
+green  := #1a7f37
+blue   := #0969da
+purple := #8250df
+pink   := #bf3989
+
+mono   :: Arrow := r-arrow/solid/r-arrow
+epi    :: Arrow := /solid/r-double
+incl   :: Arrow := hook/solid/r-arrow
+mapsto :: Arrow := tee/solid/r-arrow
+unique :: Arrow := /dashed/r-arrow
+iso    :: Arrow := l-arrow/solid/r-arrow
+
+edge   :: Flow := 0    // along edge 0: a diamond opening east
+normal :: Flow := 0/   // the normal to edge 0: south
+area   :: Flow := 0/0  // across the area: a square, chains straight east
+
+// ── 5. Style ──────────────────────────────────────────────────────────
+
+// A key with a star may be written more than once; the style keeps the
+// last one per subject, by the cascade, then by source order.
+Style :: {
+    // Text
+    label*:       &element Caption?
+    font*:        &element Text?
+    face*:        &element Face
+    size*:        &element Number
+    ink*:         &element Color
+
+    // Lines and fills
+    fill*:        ( &node | &zone ) Color?
+    stroke*:      &element Color?
+    pen*:         &element Pen
+    line*:        ( &node | &zone ) Line?
+
+    // Nodes
+    shape*:       &node Shape?
+    width*:       &node Number  // a minimum
+    height*:      &node Number  // a minimum
+    align*:       &node Span
+    wrap*:        &node Number?
+    padding*:     ( &node | &zone ) Number
+
+    // Edges and cells
+    arrow*:       ( &edge | &cell ) Arrow?  // nothing: by level
+    bend*:        ( &edge | &cell ) (Side | Number!)
+    label-start*: ( &edge | &cell ) Caption?
+    label-end*:   ( &edge | &cell ) Caption?
+    label-at*:    ( &edge | &cell ) (Span | Number)
+    side*:        ( &edge | &cell ) Side
+    shorten*:     ( &edge | &cell ) Number
+
+    // Zones
+    as*:          &zone As
+    caption*:     &zone Caption?
+    marks*:       &zone All?
+    cross*:       &zone Cross
+    alt*:         &zone Text?
+
+    // Behaviour
+    hide*:        ( &node | &edge | &cell )
+    note*:        &element Caption?
+    link*:        &element Text?
+    step*:        ( &node | &edge | &cell ) Number?
+}
+
+// ── 6. Place ──────────────────────────────────────────────────────────
+
+// Where things go (layout.md). fab-layer-place gives the values their meaning.
+Place :: {
+    grid?:        &zone Number!   // 4 square, 3 triangular; 4! drawn counterclockwise
+    metric?:      &zone Number!+  // the steps, repeating: 1/2; 3! turns the sequence back there
+    flow?:        &zone Flow      // 0/ is the normal to 0: an empty place after it
+    span*:        &edge Number!   // how many ranks an edge crosses; 2! against the flow
+    collapse*:    &edge           // with its parallel edges, one route
+}
+
+// ── 7. Proof ──────────────────────────────────────────────────────────
+
+// A diagram presents a theory: axioms are stated, lemmas checked against the
+// axioms and the lemmas before them. A proof keeps every proposition.
+Proof :: {
+    axiom*: Proposition
+    lemma*: Proposition
+}
+
+// ── 8. Layers ─────────────────────────────────────────────────────────
+
+// The keys at the top of a description.
+Layer :: {
+    class?: &zone Class
+    style?: &zone Style
+    place?: &zone Place
+    proof?: &zone Proof
+}
+
+// ── 9. Tables to compose ──────────────────────────────────────────────
+
+// base binds every key for every motif, so the style is total. A slot left
+// empty is nothing there (fill, no fill), or the computed default (label,
+// the element's name). Marks have no label: a choice, a parallel, a start
+// or an end is a shape that says what it is.
+base :: Style := {
+    ink         := #333333
+    soft        := #555555
+    muted       := #888888
+    accent      := #1f6feb
+    error       := #d1242f
+    warning     := #bf8700
+    unsupported := #8250df
+
+    label:        &element
+    font:         &element
+    face:         &element regular
+    size:         ( &node | &zone ) 1
+    size:         ( &edge | &cell ) 0.85
+    ink:          ( &node | &zone ) ink
+    ink:          ( &edge | &cell ) soft
+    note:         &element
+    link:         &element
+
+    fill:         ( &node | &zone )
+    stroke:       ( &node | &edge | &cell ) ink
+    stroke:       &zone
+    pen:          &element medium
+    line:         ( &node | &zone ) solid
+
+    shape:        &node circle
+    width:        &node 0
+    height:       &node 0
+    padding:      &node 0.4
+    padding:      &zone 1
+    align:        &node center
+    wrap:         &node
+    step:         ( &node | &edge | &cell )
+
+    arrow:        &edge /solid/r-arrow
+    arrow:        &cell
+    arrow:        &bond /solid/  // no heads: an undirected edge
+    bend:         ( &edge | &cell ) 0
+    label-start:  ( &edge | &cell )
+    label-end:    ( &edge | &cell )
+    label-at:     ( &edge | &cell ) center
+    side:         ( &edge | &cell ) outer
+    shorten:      ( &edge | &cell ) 0
+
+    as:           &zone cluster
+    caption:      &zone
+    marks:        &zone all
+    cross:        &zone gap
+    alt:          &zone
+
+    shape: &choice diamond
+    shape: &parallel bar
+    shape: &start point
+    shape: &end bullseye
+    label: ( &choice | &parallel | &start | &end )
+    line:  &hole dashed
+    face:  &canonical italic
+    ink:   &canonical muted
+}
+
+// Each extends base, overriding what both bind.
+dark := base {
+    ink    := #dddddd
+    soft   := #aaaaaa
+    muted  := #888888
+    fill:  &zone #1e1e1e
+}
+
+print := base {
+    ink    := #000000
+    soft   := #000000
+    muted  := #555555
+    accent := #000000
+}
+
+compact := base {
+    padding: &node 0.2
+    padding: &zone 0.5
+}
+
+// ── 10. Defaults ──────────────────────────────────────────────────────
+
+// Every drawn zone, first in the cascade:
+//   computed < &zone :> < the kind's case < the tables composed < @X :>
+&zone :> {
+    class: category
+    style: base
+    place/
+        grid:   4
+        metric: 1
+        flow:   normal
+}
+
+// ── 11. Cases ─────────────────────────────────────────────────────────
+
+// What holds in the diagrams of one kind, passed down to the diagrams they
+// hold. Each kind defines its facts and admits them in its proofs; a fact of
+// another kind is "not admitted by the kind".
+
+&zone/class: flow :> {
+    FlowFact :: {
+        may-end*:     &zone    // from every node, some path reaches an end
+        must-end*:    &zone    // every path reaches an end
+        structured*:  &zone    // forks joined; loops only through choices
+        reachable*:   &node    // some path from a start reaches it
+        exclusive*:   &choice  // its branches never both taken
+    }
+    proof/
+        axiom/FlowFact
+        lemma/FlowFact
+}
+
+&zone/class: state-machine :> {
+    StateFact :: {
+        reachable*:   &node  // some path from the initial state reaches it
+    }
+    proof/
+        axiom/StateFact
+        lemma/StateFact
+    style/
+        shape:        &node round
+}
+
+&zone/class: category :> {
+    CategoryFact :: {
+        pushout*:     &node
+        pullback*:    (&node, &edge)
+    }
+    proof/
+        axiom/CategoryFact
+        lemma/CategoryFact
+    style/
+        shape:        &node   // no shape: objects drawn as their labels
+    place/
+        flow:         area    // squares drawn upright
+}
+
+// Every table has exactly one primary key, and any number of unique keys,
+// each one or more columns taken together.
+&zone/class: schema :> {
+    SchemaFact :: {
+        cardinality*: &edge Count Count  // each end: 1, 1?, 1+, 0+
+        pk:           ( &stub+ )         // one per zone holding stubs: every table
+        uk*:          ( &stub+ )
+        nk*:          &edge              // nullable key
+    }
+    proof/
+        axiom/SchemaFact
+        lemma/SchemaFact
+}
+
+&zone/class: git :> {
+    GitFact :: {
+        main:         &zone  // the main branch, drawn on top
+        init:         &stub  // the first commit, one per branch that starts from *
+        pushout*:     &node  // a clean merge: the least common state
+    }
+    proof/
+        axiom/GitFact
+        lemma/GitFact
+    style/
+        shape:        &node point  // commits between points
+}
