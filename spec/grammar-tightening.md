@@ -155,8 +155,9 @@ The loose operators relate what the structure built:
 | `{ }`     | a table (a description's, or a named one); an enumeration; a record type |
 
 - **A statement is one line, unless it opens a delimiter.** A graph spanning lines is wrapped in `( )`; a description is always a table in `{ }`, and `@X :> {}` is a drawing with nothing added.
-- **Inside a delimiter, line ends follow its contents.** In `( )` they are spaces, so a graph reads as if written on one line, its branches separated by the commas they always had. In `{ }`, each line is an entry.
-- **A path ending in `/` continues on the indented lines below it,** as one entry each: `style/` then `label: .User "users"` is `style/label: .User "users"`. This is the only indentation that means something, and only inside braces.
+- **A block starts after a line ending in `{`, `(` or a tight `/`,** and nowhere else. Its lines are deeper than the line that opened it, all at one depth; it ends at the first line that is not deeper, which for `{` and `(` begins with the closer.
+- **A block's lines follow what opened it.** Under `(`, line ends are spaces, so a graph reads as if written on one line, its branches separated by the commas they always had. Under `{`, each line is an entry. Under a key path ending in `/`, each line is one entry of the path: `style/` then `label: .User "users"` is `style/label: .User "users"`.
+- **A tab in indentation is an error,** *tab in indentation*: what looks deeper in one editor would not be in another. Between tokens a tab is whitespace. The formatter indents by four spaces.
 
 ```
 Order := (
@@ -229,6 +230,16 @@ A motif is a set of a graph's elements, the subject a key is written about. The 
 - **An element is in every motif it fits:** a node in `&node` and its kind; an edge in `&edge` and each shape it has. No one writes the motif.
 - **Other motifs are unions of these,** defined with `::`: `&element :: &node | &zone | &edge | &cell`, in the prelude.
 - **Motifs combine as types do** in a key's slots: `( &node | &zone )`, `(&node, &edge)`, `( &stub+ )` (§10).
+- **A motif is a set, and reaches the whole drawing,** at any depth; `.` narrows it to the owner, as it always means "from the owner":
+
+  | Written       | Reaches                                              |
+  | ------------- | ---------------------------------------------------- |
+  | `&edge`       | every edge in the drawing, members' insides included |
+  | `.&edge`      | the owner's own edges                                |
+  | `.User.&edge` | User's edges                                         |
+  | `&zone.id`    | the `id` of every zone in the drawing that has one   |
+
+  A path filters, it never demands: a zone without an `id` is not in `&zone.id`, and no error. A subject that reaches nothing is warned, *matches nothing*. The defaults rely on this: `&zone := { … }` reaches every zone of every drawing.
 - **A zone may be drawn as a node** (`style/as: node`): its motif says what it is, its style how it looks.
 - **What a diagram is, is its class:** `class: flow`, a value of the type `Class`. Classes are values, motifs are sets of elements, and the two never share a name.
 
@@ -346,6 +357,7 @@ SchemaFact :: {
 ```
 
 - **The layers are keys on zones,** declared once in the prelude as a record type, `Layer`: `class?:`, `style?:`, `place?:`, `proof?:`.
+- **`Layer` is the one name the language knows in the prelude,** as a C compiler knows `main`. A drawing's table (`@X :> { … }`) and a motif's defaults (`&zone := { … }`, the cases) have no type written, so the analyser reads each as a `Layer`. `Style`, `Place` and `Proof` are reached through its keys, and stay ordinary types. A prelude without `Layer` is an error in the prelude, never in a program. Describing single nodes later only adds keys to `Layer`.
 - **A layer is a key whose type holds keys.** Layers are not a syntax of their own: `layer@`, `:style { … }` go.
 - **`.` marks the owner's elements:** `.User`, `.writer`, `.(user, org)`. A bare kebab name in a description is a key or a value, never an element, so `.Tag.label` (a column), `label:` (a key) and `label` (a value) never clash.
 - **`&m :=` defines the defaults of every element of a motif.** `&zone := { … }` holds them: `class: category`, `style: base` (an ordinary named table), and the place defaults.
@@ -366,7 +378,7 @@ The grammar knows shapes, never meanings, as Tacet's does: atoms, structural sym
 ```
 program = { line } EOF ;
 line    = [ stmt ] EOL [ block ] ;
-block   = INDENT { line } DEDENT ;             -- only under a line ending in a tight `/`
+block   = INDENT { line } DEDENT ;             -- only under a line ending in `{`, `(` or a tight `/`
 
 stmt    = entry { _ DEFN _ entry } ;           -- :=  ::  :>
 entry   = [ tight ~ COLON ] [ _ seq ] ;        -- a key, then its arguments
@@ -377,9 +389,9 @@ tight   = [ part ] { ~ ( SLASH | DOT ) ~ [ part ] } ;   -- at least one symbol; 
 part    = { PREFIX ~ } atom { ~ POSTFIX } ;
 
 atom    = PASCAL | KEBAB | MOTIF | NUM | STR | MATH | COLOR | NULL | group ;
-group   = L_PAR [ seq ] R_PAR                  -- line ends are spaces inside
+group   = L_PAR ( [ seq ] | EOL block ) R_PAR  -- a block's line ends are spaces
         | L_BRA [ seq ] R_BRA
-        | L_CUR ( [ seq ] | EOL { line } ) R_CUR ;
+        | L_CUR ( [ seq ] | EOL block ) R_CUR ;
 ```
 
 `~` is touching and `_` apart, as in `grammar.ebnf`. A train's places may be empty at either end and inside, which `tight` admits.
@@ -415,7 +427,7 @@ group   = L_PAR [ seq ] R_PAR                  -- line ends are spaces inside
 | `INVALID` | anything else |
 
 - **The operator table is compiled at `comptime`** into its longest-match trie, so adding an operator is one row: no grammar change, no new lexer state.
-- **The lexer knows no indentation.** `EOL` carries the next line's column, and the parser makes a block only under a line ending in a tight `/`, inside braces (§5).
+- **The lexer knows no indentation.** `EOL` carries the next line's column, and the parser makes a block only under a line ending in `{`, `(` or a tight `/` (§5). A tab in that column is the lexer's to report.
 - **`*` is lexed once,** as `NULL`; the parser makes it a quantifier where it touches an atom on its left (`label*:`, `A*`).
 - **Touching is read from the spans,** never classified by the lexer.
 
@@ -467,21 +479,15 @@ FeatOne := (@Main.commit2>)/commit1 commit2
 
 1. **Two drawings of one zone:** how they are arranged beside each other, and how a diagnostic or the language server says which one it means.
 
-**Lines**
-
-2. **Tabs** in the indentation under a `key/`: forbidden, or counted.
-
 **Motifs**
 
-3. **Motifs beyond the built-in ones:** η's findings (`&refutable`, `&undecidable`) and flow's `&dead-end` are produced by a layer. Can a program define motifs other than unions?
-4. **A motif with a path:** `&zone.id` is every zone's part `id`. How far does a motif reach: the owner's own elements, or the insides of its zones too (`.&edge` against `&edge`)?
+2. **Motifs beyond the built-in ones:** η's findings (`&refutable`, `&undecidable`) and flow's `&dead-end` are produced by a layer. Can a program define motifs other than unions?
 
 **Types and values**
 
-5. **Units:** without `Length` and `Angle`, everything is a `Number`, and units are not checked.
+3. **Units:** without `Length` and `Angle`, everything is a `Number`, and units are not checked.
 
 **Keys and descriptions**
 
-6. **Element bundles:** git-history's `:ref` became a group. A named table composed onto an element would need `style:` on more than `&zone`.
-7. **Entries without keys:** a failed lemma is reported by its line, not its name.
-8. **`Layer`, the type of a description's top,** is a name the language must know. It could later admit `&node` too.
+4. **Element bundles:** git-history's `:ref` became a group. A named table composed onto an element would need `style:` on more than `&zone`.
+5. **Entries without keys:** a failed lemma is reported by its line, not its name.
