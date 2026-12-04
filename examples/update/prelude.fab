@@ -33,16 +33,17 @@
 --   2. Enumerations     the values of each symbol type: shapes, lines, ends
 --   3. Unions, tuples   types built from others: captions, arrows, flows
 --   4. Named values     colours, arrows and flows with a name
---   5–7. Record types   the keys of each layer: Style, Place, Proof
---   8. Layers           the keys a description holds at its top
---   9. Tables           base, which binds every key, and the tables
+--   5. Class            what a graph is: the values of the layer class:
+--   6–8. Record types   the keys of each layer: Style, Place, Proof
+--   9. Layers           the keys a description holds at its top
+--   10. Tables          base, which binds every key, and the tables
 --                       extending it: dark, print, compact
---   10. Defaults        what every drawn zone is given
---   11. Cases           what each kind adds: its facts, admitted in its
---                       proofs, and its look
+--   11. Defaults        what every drawn zone is given
+--   12. Cases           what each class adds: its facts, admitted in its
+--                       proofs, its look, and its members' class
 --
--- Sections 1 to 8 declare: they say what may be written, and name a few
--- values. Sections 9 to 11 define: they say what is written already, before
+-- Sections 1 to 9 declare: they say what may be written, and name a few
+-- values. Sections 10 to 12 define: they say what is written already, before
 -- the program.
 --
 -- ── Values and types ──────────────────────────────────────────────────
@@ -94,15 +95,21 @@
 --   (A | B)              grouped, as anywhere
 --
 -- A key is declared in a record type with its subject's motif first, then
--- its value slots: label*: (&node | &edge) Caption?. With a motif only, it is
--- a flag, true where written; with no motif, it belongs to its owner
--- (axiom*: Proposition). The key counts its entries with the same postfixes,
--- per zone holding its subject: with *, any number; with +, at least one;
--- with ?, at most one; without one, exactly one, so it is required. A key a
--- default supplies is optional in a description: its ? counts what one
--- description writes, and the cascade keeps the last. A group written
--- against a slot of one motif describes each member; against a product
--- slot, it is the one whole.
+-- its value slots: label: (&node | &edge) Caption?. Its postfix says what it
+-- is. Without one, or with ?, it is an attribute: one value per subject,
+-- required or optional, which the cascade resolves (the later layer, then
+-- the narrower subject); a table-valued one composes. With * or +, it holds
+-- entries, any number or at least one, which add up. A key with values is
+-- about each element of its motif; a key of motifs only states a fact about
+-- them, and its subject is their anchor (Motifs, below); a key with no motif
+-- belongs to its owner (axiom*: Proposition). A required key is required at
+-- every anchor its class admits it on. A group written against a slot of
+-- one motif describes each member; against a product slot, it is the one
+-- whole, and its members share one anchor.
+--
+-- A binding reaches what its subject reaches, and nothing passes down
+-- otherwise: in a drawing, . is the drawn zone, &zone every zone in it, .&zone
+-- its members.
 
 -- ── 1. Motifs ─────────────────────────────────────────────────────────
 
@@ -125,9 +132,17 @@
 --   or position   &start, &end                 a node edges only leave, or only reach
 --                 &hole                        an element that failed
 --                 &canonical                   an unnamed node, named by its end
+--                 &out, &in                    relative to a node X (.X.&out): the
+--                                              edges leaving X, from its node and,
+--                                              for a zone, its inside's start; the
+--                                              edges reaching X
 --
 -- A node is in &node and in its kind; an edge in &edge and in each shape it
 -- has. Other motifs are unions of these, defined here or in a program.
+--
+-- A motif is checked against the graph, not as a value: an element is in it
+-- or not, and a group of its elements shares one anchor, the zone holding
+-- them; for &out the node they leave, for &in the node they reach.
 
 &element :: &node | &zone | &edge | &cell
 
@@ -158,9 +173,6 @@ As :: {
 }
 Cross :: {
     gap, plain
-}
-Class :: {
-    flow, state-machine, category, schema, git, sequence
 }
 
 -- Arrow ends, by name: r- points toward the head, l- toward the tail; crow's
@@ -207,86 +219,105 @@ edge   :: Flow := 0    -- along edge 0: a diamond opening east
 normal :: Flow := 0/   -- the normal to edge 0: south
 area   :: Flow := 0/0  -- across the area: a square, chains straight east
 
--- ── 5. Style ──────────────────────────────────────────────────────────
+-- ── 5. Class ─────────────────────────────────────────────────────────
 
--- A key with a star may be written more than once; the style keeps the
--- last one per subject, by the cascade, then by source order.
+-- What a graph is: a value, never a motif. A zone's class chooses its case
+-- (section 12): the facts its proofs may state, its look, its place, and the
+-- class of its members. &zone := gives every zone category; a drawing
+-- writes its own (class: flow), and a case its members' (class: .&zone table).
+Class :: {
+    flow,           -- steps: starts, choices, forks and joins, stops
+    state-machine,  -- states, and the transitions between them
+    category,       -- objects and arrows: the default
+    schema,         -- tables and the foreign keys between them
+    table,          -- a schema's member: its columns, drawn as rows
+    git,            -- a history: commits as arrows between states
+    sequence        -- messages between participants, in time
+}
+
+-- ── 6. Style ──────────────────────────────────────────────────────────
+
+-- Every key is an attribute, base supplies it and the cascade overrides it,
+-- but hide, a flag: its entries add up.
 Style :: {
     -- Text
-    label*:       &element Caption?
-    font*:        &element Text?
-    face*:        &element Face
-    size*:        &element Number
-    ink*:         &element Color
+    label:        &element Caption?
+    font:         &element Text?
+    face:         &element Face
+    size:         &element Number
+    ink:          &element Color
 
     -- Lines and fills
-    fill*:        ( &node | &zone ) Color?
-    stroke*:      &element Color?
-    pen*:         &element Pen
-    line*:        ( &node | &zone ) Line?
+    fill:         ( &node | &zone ) Color?
+    stroke:       &element Color?
+    pen:          &element Pen
+    line:         ( &node | &zone ) Line?
 
     -- Nodes
-    shape*:       &node Shape?
-    width*:       &node Number  -- a minimum
-    height*:      &node Number  -- a minimum
-    align*:       &node Span
-    wrap*:        &node Number?
-    padding*:     ( &node | &zone ) Number
+    shape:        &node Shape?
+    width:        &node Number  -- a minimum
+    height:       &node Number  -- a minimum
+    align:        &node Span
+    wrap:         &node Number?
+    padding:      ( &node | &zone ) Number
 
     -- Edges and cells
-    arrow*:       ( &edge | &cell ) Arrow?  -- nothing: by level
-    bend*:        ( &edge | &cell ) (Side | Number!)
-    label-start*: ( &edge | &cell ) Caption?
-    label-end*:   ( &edge | &cell ) Caption?
-    label-at*:    ( &edge | &cell ) (Span | Number)
-    side*:        ( &edge | &cell ) Side
-    shorten*:     ( &edge | &cell ) Number
+    arrow:        ( &edge | &cell ) Arrow?  -- nothing: by level
+    bend:         ( &edge | &cell ) (Side | Number!)
+    label-start:  ( &edge | &cell ) Caption?
+    label-end:    ( &edge | &cell ) Caption?
+    label-at:     ( &edge | &cell ) (Span | Number)
+    side:         ( &edge | &cell ) Side
+    shorten:      ( &edge | &cell ) Number
 
     -- Zones
-    as*:          &zone As
-    caption*:     &zone Caption?
-    marks*:       &zone All?
-    cross*:       &zone Cross
-    alt*:         &zone Text?
+    as:           &zone As
+    caption:      &zone Caption?
+    marks:        &zone All?
+    cross:        &zone Cross
+    alt:          &zone Text?
 
     -- Behaviour
     hide*:        ( &node | &edge | &cell )
-    note*:        &element Caption?
-    link*:        &element Text?
-    step*:        ( &node | &edge | &cell ) Number?
+    note:         &element Caption?
+    link:         &element Text?
+    step:         ( &node | &edge | &cell ) Number?
 }
 
--- ── 6. Place ──────────────────────────────────────────────────────────
+-- ── 7. Place ──────────────────────────────────────────────────────────
 
 -- Where things go (layout.md). fab-layer-place gives the values their meaning.
 Place :: {
-    grid?:        &zone Number!   -- 4 square, 3 triangular; 4! drawn counterclockwise
-    metric?:      &zone Number!+  -- the steps, repeating: 1/2; 3! turns the sequence back there
-    flow?:        &zone Flow      -- 0/ is the normal to 0: an empty place after it
-    span*:        &edge Number!   -- how many ranks an edge crosses; 2! against the flow
+    grid:         &zone Number!   -- 4 square, 3 triangular; 4! drawn counterclockwise
+    metric:       &zone Number!+  -- the steps, repeating: 1/2; 3! turns the sequence back there
+    flow:         &zone Flow      -- 0/ is the normal to 0: an empty place after it
+    span?:        &edge Number!   -- how many ranks an edge crosses; 2! against the flow
     collapse*:    &edge           -- with its parallel edges, one route
 }
 
--- ── 7. Proof ──────────────────────────────────────────────────────────
+-- ── 8. Proof ──────────────────────────────────────────────────────────
 
 -- A diagram presents a theory: axioms are stated, lemmas checked against the
--- axioms and the lemmas before them. A proof keeps every proposition.
+-- axioms and the lemmas before them. A lemma is never required; given, it
+-- must pass. A requirement is a class's rule, written in its case only and
+-- checked for every zone of the class. A proof keeps every proposition.
 Proof :: {
-    axiom*: Proposition
-    lemma*: Proposition
+    axiom*:   Proposition
+    lemma*:   Proposition
+    require*: Proposition
 }
 
--- ── 8. Layers ─────────────────────────────────────────────────────────
+-- ── 9. Layers ─────────────────────────────────────────────────────────
 
--- The keys at the top of a description.
+-- The keys at the top of a description: &zone := supplies the first three.
 Layer :: {
-    class?: &zone Class
-    style?: &zone Style
-    place?: &zone Place
+    class:  &zone Class
+    style:  &zone Style
+    place:  &zone Place
     proof?: &zone Proof
 }
 
--- ── 9. Tables to compose ──────────────────────────────────────────────
+-- ── 10. Tables to compose ─────────────────────────────────────────────
 
 -- base binds every key for every motif, so the style is total. A slot left
 -- empty is nothing there (fill, no fill), or the computed default (label,
@@ -372,7 +403,7 @@ compact := base {
     padding: &zone 0.5
 }
 
--- ── 10. Defaults ──────────────────────────────────────────────────────
+-- ── 11. Defaults ──────────────────────────────────────────────────────
 
 -- Every drawn zone, first in the cascade:
 --   computed < &zone := < the kind's case < the tables composed < @X :>
@@ -385,11 +416,13 @@ compact := base {
         flow:   normal
 }
 
--- ── 11. Cases ─────────────────────────────────────────────────────────
+-- ── 12. Cases ─────────────────────────────────────────────────────────
 
--- What holds in the diagrams of one kind, passed down to the diagrams they
--- hold. Each kind defines its facts and admits them in its proofs; a fact of
--- another kind is "not admitted by the kind".
+-- What holds in the diagrams of one class. A case's motifs reach what its
+-- zone holds, as a drawing's do; it may set the class of its zone's members
+-- (.&zone), never its own. Each class defines its facts and admits them in
+-- its proofs; a fact is admitted by its anchor's class, and one no class
+-- admits there is "not admitted by the class".
 
 &zone/class: flow := {
     FlowFact :: {
@@ -429,13 +462,12 @@ compact := base {
         flow:         area    -- squares drawn upright
 }
 
--- Every table has exactly one primary key, and any number of unique keys,
--- each one or more columns taken together.
+-- A schema's members are tables: its own facts are its foreign keys'.
 &zone/class: schema := {
+    class: .&zone table
+    Cardinality :: Count/Count  -- at the source, then at the target: 0+/1?
     SchemaFact :: {
-        cardinality*: &edge Count Count  -- each end: 1, 1?, 1+, 0+
-        pk:           ( &stub+ )         -- one per zone holding stubs: every table
-        uk*:          ( &stub+ )
+        cardinality?: &edge Cardinality  -- each end: 1, 1?, 1+, 0+
         nk*:          &edge              -- nullable key
     }
     proof/
@@ -443,10 +475,25 @@ compact := base {
         lemma/SchemaFact
 }
 
+-- Every table has exactly one primary key, and any number of unique keys,
+-- each one or more edges out of it taken together: columns, foreign keys.
+&zone/class: table := {
+    TableFact :: {
+        pk:           ( &out+ )  -- exactly one per table, its anchor
+        uk*:          ( &out+ )
+    }
+    proof/
+        axiom/TableFact
+        lemma/TableFact
+    style/
+        as:           . table
+}
+
 &zone/class: git := {
+    class: .&zone git        -- its branches are histories too
     GitFact :: {
         main:         &zone  -- the main branch, drawn on top
-        init:         &stub  -- the first commit, one per branch that starts from *
+        init?:        &stub  -- the first commit, derivable: at most one per branch
         pushout*:     &node  -- a clean merge: the least common state
     }
     proof/

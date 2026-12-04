@@ -2,7 +2,7 @@
 
 Decided in the design sessions of 20 November to 4 December 2026. This note records why the grammar was tightened, what was decided, and what was weighed and rejected. What the language now is, rule by rule, is stated in [`grammar-tightening.md`](grammar-tightening.md); this note gives the reasons, and cites its sections. The spec ([`spec.md`](spec.md)), [`grammar.ebnf`](grammar.ebnf), [`style.md`](style.md) and [`layout.md`](layout.md) are rewritten from the two (step G1). The programs and the prelude in the new syntax are `examples/update/`. The code does not implement it yet (step G2).
 
-It replaces the syntax of the earlier notes, listed in §15. Their meanings stand unless a section here says otherwise: what a pinch is, what a cascade does, what a twin is, what a place means.
+It replaces the syntax of the earlier notes, listed in §15. §16, settled after the spec's first rewrite, refines §9–§11: keys as attributes or entries, reach, `&out` and `&in`, and `require`. Their meanings stand unless a section here says otherwise: what a pinch is, what a cascade does, what a twin is, what a place means.
 
 Status words as before: **Decided**, **Open**, **Rejected**.
 
@@ -127,7 +127,7 @@ The test of each decision was whether a reader, and the parser, can tell what a 
 
 - **Classes are renamed motifs,** sets of a graph's elements, and `Class` is the type of what a diagram is (`class: flow`). Motifs are sets, classes values; they never share a name.
 - **Built-in motifs are found by fab-core from the graph alone, in three groups, with generic names:** by sort (`&node`, `&zone`, `&edge`, `&cell`), by shape (`&stub`, `&loop`, `&bond`), by marker or position (the kinds, `&start`, `&end`, `&hole`, `&canonical`). A kind's keys say what they need by the graph's shape, never in the kind's own words.
-- **`&stub`, an edge with an end on `*`,** is what a column, a first commit, and a flow's start and stop have in common. It settled three problems at once: a primary key is counted per zone holding stubs, so every table needs one and the database around them never does; `init` is counted per branch that starts from `*`, so a branch forked from another needs none; and "one init per repository" became stateable.
+- **`&stub`, an edge with an end on `*`,** (keys moved to `&out`, §16) is what a column, a first commit, and a flow's start and stop have in common. It settled three problems at once: a primary key is counted per zone holding stubs, so every table needs one and the database around them never does; `init` is counted per branch that starts from `*`, so a branch forked from another needs none; and "one init per repository" became stateable.
 - **`&loop`** is an edge whose two ends are one node; **`&bond`** an undirected edge, which `base` draws with no heads (`arrow: &bond /solid/`) instead of a renderer's special case.
 - **Other motifs are unions,** `&element :: &node | &zone | &edge | &cell`.
 - **A motif reaches the whole drawing,** at any depth, and `.` narrows it to the owner (`.&edge`, `.User.&edge`). A path filters and never demands (`&zone.id` holds the ids of the zones that have one); a subject reaching nothing is warned. The defaults need this: `&zone := { … }` reaches every zone of every drawing.
@@ -143,9 +143,9 @@ The test of each decision was whether a reader, and the parser, can tell what a 
 **Decided** (§10).
 
 - **A key is declared with its subject's motif first, then its slots' types:** `label*: &element Caption?`. A key with a motif only is a flag, true where written; a key with no motif is the owner's own (`axiom*: Proposition`).
-- **A key counts its entries with the same postfixes, per zone holding its subject:** none, exactly one, so required; `?` at most one; `*` any number; `+` at least one. The postfixes mean the same on keys and in slots. Required keys state what could not be stated before: every table has a primary key, a repository whose branches are zones has one main.
-- **A key a default supplies is `?`,** its count what one description writes; the cascade keeps the last. Required keys are those nothing supplies: facts.
-- **The layer decides what several entries mean:** a style or a place keeps the last by the cascade, then by source order; a proof keeps every proposition.
+- **A key counts its entries with the same postfixes, per zone holding its subject** (revised in §16: per anchor, attributes and entries): none, exactly one, so required; `?` at most one; `*` any number; `+` at least one. The postfixes mean the same on keys and in slots. Required keys state what could not be stated before: every table has a primary key, a repository whose branches are zones has one main.
+- **A key a default supplies is `?`,** (replaced in §16: an attribute is one value after the cascade) its count what one description writes; the cascade keeps the last. Required keys are those nothing supplies: facts.
+- **The layer decides what several entries mean** (replaced in §16: the postfix decides): a style or a place keeps the last by the cascade, then by source order; a proof keeps every proposition.
 - **Keys nest by `/`, entries are not keyed, a path ending in a type admits it** (`axiom/FlowFact`), and **tables compose by juxtaposition** (`dark := base { … }`).
 
 **Rejected.**
@@ -210,3 +210,40 @@ The syntax of these, wherever it differs; their meanings stand unless a section 
 - **[`statements.md`](statements.md):** §2 (values and the bracket token); §3 (`|` between levels, now `||`); §5.3 (markers); §6 (classes, now motifs); §21–§24 where they write types, records, layers, kinds and cases in the old syntax (`:Type`, `:attr`, `G :kind [flow]`, `&zone :kind [k] :> { … }`, now `&zone/class: k := { … }`); §28 where it writes twins in brackets (`[30!]`, now `30!`); the canonical-reference errors of §22.10 and step 9c2 (now aliases and a warning, §5 above).
 - **[`style.md`](style.md):** values in brackets and arrow ends as glyphs (now bare, and named).
 - **[`layout.md`](layout.md):** values in brackets and compass letters (`[S]`, now `south`).
+
+## 16. Attributes, entries and reach
+
+Settled after the spec's first rewrite, from what its examples left in tension: when a key's writings override each other and when they add up, and when what is written for a zone reaches what it holds.
+
+**Decided.**
+
+- **A key's postfix says what it is.** None or `?`: an **attribute**, one value per subject, required or optional. `*` or `+`: **entries**, a list per subject, zero or more, or one or more. The key's postfix counts entries; a slot's quantifier lies inside one value: `theme: &zone Style*` is one list, which a later writing replaces, while `uk*: ( &out+ )` is a list of keys, each a group.
+- **A key's subject.** A key declared with a motif, then value slots (`label: &element Caption?`, `cardinality?: &edge Cardinality`), is about each element of the motif. A key of motifs only (`pk: ( &out+ )`, `init?: &stub`, `hide*: &node`) states a fact about its elements, and its subject is their anchor (below). A key with no motif is the owner's own (`axiom*: Proposition`).
+- **Attributes resolve by the cascade.** A later layer overrides; within a layer the narrower subject wins. In one table, an attribute written twice for one subject at one specificity is *given too often*, except that a table-valued attribute composes: `style: dark` and the `style/label:` lines after it are one `Style`, and two `Style` tables composed are a `Style`, so typing stays strict. The proof layer resolves its attributes the same way: `cardinality: .parent 0+/1?` overrides `cardinality: .&edge 0+/1`.
+- **Entries add up,** in every layer.
+- **Reach is inheritance.** A binding reaches what its subject reaches, and nothing passes down otherwise. In `@Db :>`, `class: . schema` (or `class: schema`) is Db's alone; `class: &zone schema` every zone of Db's drawing, Db included; `class: .&zone table` Db's members only. A table bound to a zone describes that zone's drawing, so its motifs reach the zone's members as they would written there: `style: dark` gives every zone in Db dark's fill. A member's layers come after its containers', so its own drawing wins.
+- **`.` alone is the owner,** for when the subject should be written.
+- **A case sets the class of what its zone holds, never its own:** `class: .&zone table` in schema's case. A case's `class` reaching its zone (`.`, `&zone`) is *case sets its own class*, since a case could then change the class that chose it. Classes resolve from the outermost zone in.
+- **Levels shown as classes.** A schema's members are tables: the schema case makes them so, the table case draws them as tables and admits the keys. `table` joins `Class`. Git's case makes its members git histories, so branches are drawn as Repo's.
+- **Motifs are not plain types.** A plain type is checked against a value's shape; a motif against the graph, by two tests: **membership** (is the element in it) and **coherence** (does a group share one **anchor**). The anchor is the zone holding the element, for every motif but `&out` (the node the edge leaves) and `&in` (the node it reaches). A group of several anchors is *group without one anchor*: `uk: (.User.id, .Tag.id)`. Each motif is defined by both tests, so motifs stay a fixed set the language defines.
+- **`&out` and `&in`,** by position, relative to a node X: `.X.&out` is the edges leaving X, from its node in the graph holding it and, for a zone, from its inside's start; `.X.&in` the edges reaching it. They are measured from X, as `&start` is, so `.Membership.&out` reaches foreign keys written in Db; a path itself still only goes inside.
+- **A key is a family of edges out of one table,** mono taken together: `pk: ( &out+ )`, `uk*: ( &out+ )`. Columns and foreign keys mix (Membership's key may be `(user, org)`). A key is written from where its edges are: `uk: .(user, org)` in Db, `uk: .User.(email, nick)`; its anchor is the table. `pk: &zone.id` gives each table its own `id`, each table its own anchor.
+- **A fact is admitted by its anchor's class,** so Db's proof states its tables' keys, which the table case admits.
+- **A required key is required at every anchor** whose class admits it and that has an element of its motif: `pk` at every table, `main` at a repository holding branches, never at a branch.
+- **`require*: Proposition`,** the third list of `Proof`, written only in a case: the class's rule, checked for every zone of the class, *requirement broken* when false. An axiom is trusted, so it cannot reject a drawing; a lemma is optional, so it cannot require one. What propositions can say waits for η.
+- **A cardinality is one value, a train of two counts:** `Cardinality :: Count/Count`, the schema case's type, written `0+/1?`, the source's end first.
+- **Lemmas are never required;** a lemma given must pass. Only axioms satisfy a required key. `init` is derivable, so `init?: &stub`.
+- **From the examples' review:** a loop exposes its start, so `/` attaches to it and a pinch gathers it (`[declined/Waiting retry]`, `Comment/(…, [parent])`), as the old chains did; a token is a value in the drawings its table applies to; a cell `f/α/g` warns nothing, since f and g are its sides.
+
+**Rejected.**
+
+- **Counting every key per zone,** the first draft: `cardinality: &edge …` and `.parent …` contradicted each other instead of the narrower overriding, and `style: dark` with `style/label:` lines were two entries of a key allowed one.
+- **The declaration's shape deciding attribute or fact** (a motif with values, against a motif alone): the postfix already says it.
+- **Attributes always inherit, entries never:** a zone's label would caption every member, and `pk: &zone.id` written in Db must reach its tables.
+- **An inheritance flag on keys:** `.` against a motif says it.
+- **`&child`, `&member`:** `.&zone` is a zone's members.
+- **A motif splitting by counted zone** against a product slot: the anchor makes it unneeded.
+- **`&leg`** (a cone's or a span's), **`&column` and `&field`** (a schema's words), **`&exit`** (a flow's), **`&outgoing`** (longer, says no more).
+- **Paths through foreign keys** (`.Membership.user` for an edge written in Db): a path would mean two things.
+- **A class's rule as an axiom or a lemma.**
+- **A cardinality as two arguments** (`cardinality: .e 0+ 1?`): one value of the edge, so one train.

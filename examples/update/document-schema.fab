@@ -6,7 +6,7 @@ Db := (
     Membership/(user/User, org/Organization),
     Project/owner/Organization,
     Document/(project/Project, author/User),
-    Comment/(document/Document, writer/User, parent/Comment),
+    Comment/(document/Document, writer/User, [parent]),
     Tagging/(doc/Document, tag/Tag)
 )
 
@@ -31,8 +31,8 @@ Db.Tagging      := */(id/@T.UUID7)
         axiom/pk: &zone.id
         axiom/nk: .parent
         axiom/
-            cardinality: &edge   0+ 1
-            cardinality: .parent 0+ 1?
+            cardinality: .&edge  0+/1
+            cardinality: .parent 0+/1?
         axiom/
             uk: .User.(email, nick)
             uk: .Tag.label
