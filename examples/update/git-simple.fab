@@ -1,10 +1,10 @@
-Repo    := @Main, @FeatOne, @FeatTwo  // forward references: @ from the root
+Repo    := @Main, @FeatOne, @FeatTwo  -- forward references: @ from the root
 
 Main    := */init commit1 commit2 commit3 commit4 commit5
 FeatOne := (@Main.commit2>)/commit1 commit2 commit3 commit4
 FeatTwo := (@Main.commit2>)/commit1 commit2 merge/(@Main.commit3>)
 
-// One drawing: Repo, with its members inside.
+-- One drawing: Repo, with its members inside.
 @Repo :> {
     class: git
     proof/axiom/main: .Main

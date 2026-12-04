@@ -1,4 +1,4 @@
-# Tightening the grammar, 2026-11-20 (revised 2026-12-03)
+# Tightening the grammar, 2026-11-20 (revised 2026-12-04)
 
 A refinement of `spec.md` toward a tighter grammar: fewer sorts, sigils that each do one thing, punctuation that only builds the tree, and one way to describe anything. The graph calculus was sound, but the rest of the language grew beside it as a parallel syntax:
 
@@ -8,11 +8,12 @@ A refinement of `spec.md` toward a tighter grammar: fewer sorts, sigils that eac
 - brackets held names, numbers, glyphs, tuples and nil alike;
 - braces meant a table and also "keep reading past the line end";
 - subjects came before descriptors, with a distribution rule of their own;
-- every diagram defined was drawn, so a definition could not be reused without being drawn.
+- every diagram defined was drawn, so a definition could not be reused without being drawn;
+- the grammar encoded meanings, so it grew with every operator.
 
 This document holds **what is settled**, and lists at the end what is still open. `spec.md` stays the truth until a part of this one is folded into it, with its decision note. The programs in this syntax, and the prelude, are in `examples/update/`; they replace the `.r2`, `.r3` and `.r4` drafts. `make examples` reads only `examples/*.fab`, so it skips them until the code speaks this syntax, when they become the examples.
 
-**The principle: a bare word belongs to where it stands, and whatever reaches into a graph from outside carries a sigil.** In a graph, a bare word is an edge or a node; after a key, a value; in a type's braces, a value or a key. A description reaches the graph through `.x`, `&m` and `@X`, never bare. So values need no brackets, and the parser decides every reading from the position and the mark beside it.
+**The principle: a bare word belongs to where it stands, and whatever reaches into a graph from outside carries a sigil.** In a graph, a bare word is an edge or a node; after a key, a value; in a type's braces, a value or a key. A description reaches the graph through `.x`, `&m` and `@X`, never bare. So values need no brackets, and the parser decides every reading from the position and the mark beside it. The grammar itself is loose (§12): it knows shapes, and an operator table gives the operators.
 
 ## 1. Names by shape
 
@@ -26,8 +27,12 @@ This document holds **what is settled**, and lists at the end what is still open
 | `@X`               | a node from the root                                       | `@T.UUID7`, `@Db`               |
 | `"…"`, `$…$`, `#…` | text, math, a colour                                       | `"users"`, `#1f2328`            |
 | `1`, `0.5`         | a number                                                   | `0.85`, `4!`                    |
+| `*`                | the null node                                              | `*/init`, `close/*`             |
 
 - **The lexer reads shapes, not sorts.** `PASCAL` (upper case first) and `KEBAB` (lower case, `_` or non-ASCII first) share one name body (letters, digits, `_`, `'`, non-ASCII, `-`). Sigils are symbols touching a name. The parser and the analyser give the sorts.
+- **A name never starts or ends with `-`,** and `--` starts a comment, so a name never holds it either. A kebab name's hyphens are single and inside it: `r-arrow`, never `-x`, `x-` or `a--b`. So `-x` is never a minus sign: there are no negative numbers, and a twin is written `!`.
+- **`*` is a symbol with a meaning of its own: the null node.** It is the only one in the grammar. Where an atom goes, `*` is the null node (`*/f` is NULL_NODE, `/`, KEBAB); touching a type or a key on its left, it is the quantifier (§6). In a graph it is only ever the null node.
+- **Comments run from `--` to the line's end,** as in Lean, Agda and Haskell. `/- … -/` is reserved for block comments: neither can occur in code, since a name never starts or ends with `-`. `//` is no comment: it is a train of three empty places (§9.1).
 - **Nodes and types share PascalCase, in separate namespaces chosen by position.** A graph holds nodes, and a type position holds types. In a description an element is always written with `.`, so a bare `PascalCase` there is a type. `T := …, Text, …` makes a node Text; `@T.Text` is not the type `Text`.
 - **Edges and values share kebab-case, never in one position.** A value never stands in a graph, and an edge never stands bare in a description. A value's own name is checked against the slot it fills (§9).
 - **A case mistake is a name error,** reported where the name is (*no node `user`*), not a lexing failure.
@@ -42,13 +47,14 @@ This document holds **what is settled**, and lists at the end what is still open
 | `T :: { … }`                | defines a type by its values, or a record type by its keys |
 | `T :: A \| B`, `T :: A/B`   | defines a type as a union, or as a tuple                   |
 | `&m :: &a \| &b`            | defines a motif as a union of motifs                       |
+| `&m := { … }`               | defines the defaults of every element of &m                |
+| `&zone/class: k := { … }`   | a case: defines the defaults of the zones whose `class:` is k |
 | `@X :> { … }`               | draws X, described by the table                            |
-| `&m :> { … }`               | describes every element of &m: the defaults                |
-| `&zone/class: k :> { … }`   | a case: describes the zones whose `class:` is k            |
 
-- **`:=` defines, `::` types, `:>` describes.** A node is a value of the graph, so it is defined with `:=`, as a named value is. `::` is the judgement "belongs to": a value to its type, a type to the set its body makes (§9). `:>` reads "then".
+- **`:=` defines, `::` types, `:>` draws.** A node is a value of the graph, so it is defined with `:=`, as a named value is. `::` is the judgement "belongs to": a value to its type, a type to the set its body makes (§9). `:>` reads "then": X, then drawn so.
+- **A motif's defaults are a definition, as a value's is.** `&element :: &node | …` gives a motif its type, and `&zone := { … }` its table: the same pair as `x :: T := v`. So they are made once: a program cannot redefine `&zone :=` (*defined twice*), and the prelude's defaults are fixed, as a standard library's are. A program styles its drawings through their tables (`style: dark`). Each `:` statement keeps one meaning: `:=` binds a name, or a motif, to what it is; `:>` makes a drawing.
 - **Every statement starts its line, and its operator is loose:** `G := f`, never `G:=f`. A key's colon touches its name.
-- **Definitions draw nothing.** A program defines graphs, types and values, and draws only what it describes: **each `@X :>` makes one drawing of X**, and several make several drawings, side by side. One definition can so be drawn twice, as a flow and as a category. `&m :>` and the cases draw nothing; they are what every drawing starts from (§11).
+- **Definitions draw nothing.** A program defines graphs, types and values, and draws only what it describes: **each `@X :>` makes one drawing of X**, and several make several drawings, side by side. One definition can so be drawn twice, as a flow and as a category. A motif's defaults and the cases are what every drawing starts from (§11).
 - **A statement inside a body is scoped to that body:** a token bound in a table (`ink := #333333`) binds for what the table applies to, and a type defined in a case (`FlowFact :: { … }`) exists for that kind only.
 
 ## 3. Graphs
@@ -112,19 +118,27 @@ Mod := <(f, g)> || f/(α, β)/g || α/m/β
 
 ## 4. Punctuation
 
-Punctuation builds the tree and computes nothing: `( )`, `[ ]`, `{ }`, `,`, `|`, `||`, `/`, `.` and the space.
+**Structural symbols build the tree and mean nothing on their own:** `( )`, `[ ]`, `{ }`, `,`, `/`, `.`, `:` and the space. Everything else is an operator, from the table (§12).
 
-| Separator | Spacing | Relation                                                         |
-| --------- | ------- | ---------------------------------------------------------------- |
-| `/`       | tight   | a train: in order, each touching the next                        |
-| `.`       | tight   | a path: a part of its container                                  |
-| `,`       | loose   | and: the parts exist at the same time                            |
-| `\|`      | loose   | or: one of the alternatives                                      |
-| `\|\|`    | loose   | the next level                                                   |
-| the space | loose   | then: in a graph, composition; between arguments, the next       |
+| Symbol    | Spacing         | Relation                                                         |
+| --------- | --------------- | ---------------------------------------------------------------- |
+| `/`       | tight           | a train: in order, each touching the next                        |
+| `.`       | tight           | a path: a part of its container                                  |
+| `:`       | touching its left | a key: what follows is its arguments                           |
+| `,`       | loose           | and: the parts exist at the same time                            |
+| the space | loose           | then: in a graph, composition; between arguments, the next       |
 
-- **`/` is one operator, the train, read by where it stands.** In a graph it attaches a node to an edge, or a side to a cell. After a key it joins the places of a value (`/dashed/r-arrow`, `0/`, `1/2`). Before a `:`, or at a line's end, it is a path of keys (`proof/axiom/pk:`, `style/`). Either side may be empty: `f/`, `/solid/`.
+The loose operators relate what the structure built:
+
+| Operator  | Relation                                                         |
+| --------- | ---------------------------------------------------------------- |
+| `\|`      | or: one of the alternatives, in types                            |
+| `\|\|`    | the next level, in graphs                                        |
+| `==`, `~=`| an equation                                                      |
+
+- **`/` is one symbol, the train, read by where it stands.** In a graph it attaches a node to an edge, or a side to a cell. After a key it joins the places of a value (`/dashed/r-arrow`, `0/`, `1/2`). Before a `:`, or at a line's end, it is a path of keys (`proof/axiom/pk:`, `style/`). Any place may be empty, at the ends or inside: `f/`, `/solid/`, `r-arrow//r-arrow`, and `//`, three empty places. In a key path an empty place is an error, *key with an empty part* (`style/: dark`): a path reaches a key by every part.
 - **`.` is tight as `/` is,** and may start a path from the owner: `.Main.init`, `.(user, org)`.
+- **`:` touches the key it ends,** and is followed by a space, a line end or the first argument: `label: .User "users"`. `::`, `:=` and `:>` are taken whole, by longest match, and are loose, so `label::` is a statement operator touching its left side, an error, and never a key and a colon.
 - **`,` is "and".** In a graph, `(f, g)` is a group of different elements, all present. In a description, a group is several subjects at once. In a type, `(A, B)` is a product: an A and a B together (§9).
 - **`|` is "or".** In a type, `A | B` is an A or a B. It never stands between a description's arguments, so `label: (.a | .b) "x"` is an error. It never stands between values either: a set of values is enumerated in braces (§9).
 - **A group distributes under every tight separator:**
@@ -169,12 +183,12 @@ A mark is a single symbol touching what it changes. Each has one position.
 | `>`  | postfix  | the right ends meet in one node: `(f, g)>`, `f>` | —                          |
 | `?`  | postfix  | the right ends meet in a choice: `f?`, `(…)?` | zero or one: `Caption?`       |
 | `!`  | postfix  | the right ends meet in a parallel bar: `f!`, `(…)!` | the twins: `Number!`, `hook!` |
-| `*`  | postfix  | — (an error)                                  | zero or more: `label*:`, `A*` |
+| `*`  | postfix  | — (`*` is the null node, §1)                  | zero or more: `label*:`, `A*` |
 | `+`  | postfix  | — (an error)                                  | one or more: `( &stub+ )`, `1+` |
 
 - **A pinch is one node.** `f? <(g, h)!` is f ending in a choice, fanning out to g and h, which join at a bar. A kind is always on the right, so the node a fan leaves from is made by the edge before it (`f?`), and `<(` only gathers the branches there.
 - **On one edge, `<` and `>` reach its ends:** `<f` is f's start, `f>` its finish. That is a reference, as `+f` and `f+` were (§7).
-- **`*` and `+` are quantifiers, never graph marks.** As a value, `*` is the null node (§3.4); as a mark, only a postfix in types, keys and counts. `close*` is now `close/*`.
+- **`*` and `+` are quantifiers, never graph marks.** `*` is first the null node, a symbol (§1); as a mark it is only a postfix in types, keys and counts. `close*` is now `close/*`.
 - **The graph's `?` and `!` are not the data's,** but they never share a position: a graph mark touches an edge or a group in a graph, a type mark a type or a key. `?` is a choice there and "or nothing" here; `!` a parallel bar there, a twin here.
 - **Operators touch what they change.** Statements, `,`, `|`, `||` and the relations (`==`, `~=`) are loose.
 
@@ -278,14 +292,14 @@ A key is declared in a record type's braces, with its subject's motif first, the
 
 ```
 Style :: {
-    label*: &element Caption?         // on an element, a label, or nothing
-    hide*:  ( &node | &edge | &cell ) // a motif only: a flag
+    label*: &element Caption?         -- on an element, a label, or nothing
+    hide*:  ( &node | &edge | &cell ) -- a motif only: a flag
 }
 Proof :: {
-    axiom*: Proposition               // a type only: the owner's own key
+    axiom*: Proposition               -- a type only: the owner's own key
 }
 SchemaFact :: {
-    pk:  ( &stub+ )                   // exactly one per table: one or more columns, together
+    pk:  ( &stub+ )                   -- exactly one per table: one or more columns, together
     uk*: ( &stub+ )
 }
 ```
@@ -334,21 +348,81 @@ SchemaFact :: {
 - **The layers are keys on zones,** declared once in the prelude as a record type, `Layer`: `class?:`, `style?:`, `place?:`, `proof?:`.
 - **A layer is a key whose type holds keys.** Layers are not a syntax of their own: `layer@`, `:style { … }` go.
 - **`.` marks the owner's elements:** `.User`, `.writer`, `.(user, org)`. A bare kebab name in a description is a key or a value, never an element, so `.Tag.label` (a column), `label:` (a key) and `label` (a value) never clash.
-- **`&m :>` describes every element of a motif.** `&zone :>` holds the defaults: `class: category`, `style: base` (an ordinary named table), and the place defaults.
-- **A case, `&zone/class: flow :> { … }`, describes the zones whose `class:` is `flow`,** and passes down to the diagrams they hold. It may define its kind's types (`FlowFact :: { … }`), scoped to the kind, and admit them (`proof/axiom/FlowFact`).
+- **`&m :=` defines the defaults of every element of a motif.** `&zone := { … }` holds them: `class: category`, `style: base` (an ordinary named table), and the place defaults.
+- **A case, `&zone/class: flow := { … }`, defines the defaults of the zones whose `class:` is `flow`,** and passes down to the diagrams they hold. It may define its kind's types (`FlowFact :: { … }`), scoped to the kind, and admit them (`proof/axiom/FlowFact`).
 - **The cascade reads in order of narrowing,** then by source order among equals:
 
   ```
-  computed < &zone :> < the kind's case < the tables composed < @X :>
+  computed < &zone := < the kind's case < the tables composed < @X :>
   ```
 
   Within one layer, a narrower subject wins: an element over its motif, `&canonical` over `&node`.
 - **Proofs are a layer like the others.** `axiom:` and `lemma:` each take many propositions. Axioms are stated, and lemmas checked against the axioms and the lemmas before them.
 
-## 12. Examples
+## 12. The grammar
+
+The grammar knows shapes, never meanings, as Tacet's does: atoms, structural symbols, groups, and operators by their spacing. Which operators exist, and how they bind, is a table. The analyser rejects what the shapes admit but the language does not (`*` or `+` as a mark in a graph, `|` in a graph, `A B`, operators mixed without a group), so the parser is truly permissive.
 
 ```
-T := UUID7, DTZ, String, Text, JSONB, Bool   // defined, never drawn
+program = { line } EOF ;
+line    = [ stmt ] EOL [ block ] ;
+block   = INDENT { line } DEDENT ;             -- only under a line ending in a tight `/`
+
+stmt    = entry { _ DEFN _ entry } ;           -- :=  ::  :>
+entry   = [ tight ~ COLON ] [ _ seq ] ;        -- a key, then its arguments
+seq     = list { _ OPER _ list } ;             -- ||  |  ==  ~=   (the table orders them)
+list    = apply { [ _ ] COMMA [ _ ] apply } ;
+apply   = tight { _ tight } ;
+tight   = [ part ] { ~ ( SLASH | DOT ) ~ [ part ] } ;   -- at least one symbol; a place may be empty
+part    = { PREFIX ~ } atom { ~ POSTFIX } ;
+
+atom    = PASCAL | KEBAB | MOTIF | NUM | STR | MATH | COLOR | NULL | group ;
+group   = L_PAR [ seq ] R_PAR                  -- line ends are spaces inside
+        | L_BRA [ seq ] R_BRA
+        | L_CUR ( [ seq ] | EOL { line } ) R_CUR ;
+```
+
+`~` is touching and `_` apart, as in `grammar.ebnf`. A train's places may be empty at either end and inside, which `tight` admits.
+
+**Two structural symbols fix how far things reach.** `,` binds tighter than every loose operator, so `T := A, B` is `T := (A, B)` and `x || y, z` is `x || (y, z)`. A key's `:` binds looser than `||`, `|`, `==` and `~=`, and tighter than the statements, so `axiom: .a == .b` is one entry, and `&zone/class: flow := { … }` a case whose head is `&zone/class: flow`.
+
+**The operator table:**
+
+| Operator           | Role    | Level                | Where                                     |
+| ------------------ | ------- | -------------------- | ----------------------------------------- |
+| `:=`, `::`, `:>`   | loose   | the statement        | at the top of a line; `::` then `:=` chain |
+| `\|\|`             | loose   | `seq`                | graphs                                    |
+| `\|`               | loose   | `seq`                | types                                     |
+| `==`, `~=`         | loose   | `seq`; not associative | propositions                            |
+| `<`                | prefix  | `part`               | graphs, references                        |
+| `@`                | prefix  | `part`               | from the root                             |
+| `>`, `?`, `!`      | postfix | `part`               | graphs; `?` `!` also types and values     |
+| `*`, `+`           | postfix | `part`               | types, keys, counts; never graphs         |
+
+- **An operator's role is its spacing:** touching on the right only, a prefix; on the left only, a postfix; touching neither side, loose. No operator is both a postfix and an infix, which the table is checked for, so a run of touching symbols splits one way: postfixes, then one structural `/` or `.`, then prefixes (`f>/(…)`, `@Main.<commit3`, `label*:`).
+- **Several loose operators of one level, mixed, need a group** (`a | b == c` is an error).
+
+**The lexer is a state machine,** as `std.zig.Tokenizer` is: a labeled `switch` with one state each for a name, a number, text, math (`\$` escaped), a colour, a comment, an operator, a line end. It reads one byte at a time, never backtracks, and produces:
+
+| Token | Is |
+| --- | --- |
+| `PASCAL`, `KEBAB`, `MOTIF` | names by shape; `MOTIF` is `&` and a kebab name |
+| `NUM`, `STR`, `MATH`, `COLOR` | literals |
+| `NULL` | `*` |
+| `OPER` | an operator, by longest match in the table, with its index |
+| `L_PAR` … `R_CUR`, `COMMA`, `SLASH`, `DOT`, `COLON` | the structural symbols |
+| `EOL` | a line end, carrying the next line's indentation |
+| `INVALID` | anything else |
+
+- **The operator table is compiled at `comptime`** into its longest-match trie, so adding an operator is one row: no grammar change, no new lexer state.
+- **The lexer knows no indentation.** `EOL` carries the next line's column, and the parser makes a block only under a line ending in a tight `/`, inside braces (§5).
+- **`*` is lexed once,** as `NULL`; the parser makes it a quantifier where it touches an atom on its left (`label*:`, `A*`).
+- **Touching is read from the spans,** never classified by the lexer.
+
+## 13. Examples
+
+```
+T := UUID7, DTZ, String, Text, JSONB, Bool   -- defined, never drawn
 
 Db := (
     Membership/(user/User, org/Organization),
@@ -372,10 +446,10 @@ Db.Comment := */(id/@T.UUID7, text/@T.Text)
             uk: .(user, org)
 }
 
-Par := */s! <(a, b)! t/*     // start, fork, two parallel branches, join, stop
+Par := */s! <(a, b)! t/*     -- start, fork, two parallel branches, join, stop
 
 @Par :> { class: flow }
-@Par :> { class: category }  // the same graph, drawn a second time
+@Par :> { class: category }  -- the same graph, drawn a second time
 
 Repo    := @Main, @FeatOne
 Main    := */init commit1 commit2 commit3

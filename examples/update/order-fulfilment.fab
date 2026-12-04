@@ -11,9 +11,9 @@ Order := (
 
 @Order :> {
     class: flow
-    // base style
+    -- base style
     style: dark
-    // single ref labels
+    -- single ref labels
     style/label: .Received           "Order received"
     style/label: .<(yes, no)         "Valid?"
     style/label: .<(paid, declined)  "Payment accepted?"
@@ -21,10 +21,10 @@ Order := (
     style/label: .<(reserved, short) "In stock?"
     style/label: .Shipped            "Shipped"
     style/label: .Rejected           "Rejected"
-    // common labels on refs
+    -- common labels on refs
     style/label: (.yes, .paid, .reserved) "yes"
     style/label: (.no, .declined, .short) "no"
-    // shapes
+    -- shapes
     style/arrow: (.retry, .restock) /dashed/r-arrow
     style/bend:  (.retry, .restock) inner
 }
